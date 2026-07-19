@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.0 — 2026-07-19
+
+### Added
+
+- `PersonaMemory` type — a domain/facet/insight structure with knowledge
+  half-life, relevance decay, and lifecycle states
+  (`STATE_ACTIVE`/`STATE_FADING`/`STATE_FORGOTTEN`/`STATE_DISSOLVED`),
+  plus `IntrospectionReport` and the `DEFAULT_DOMAINS` / `DEFAULT_FACETS`
+  constants. Exported from the package top level.
+- Taxonomy rename: wing→domain, hall→facet, room→insight.
+- `MemoryStore.__repr__` redaction — never exposes identity secrets.
+- sense-memory v2 design spec (`DESIGN-V2.md`) and Operator Guidance in
+  `clawhub/SKILL.md`.
+
+### Changed
+
+- Dependency bumped to `nostrkey>=0.3.0`.
+
+### Carried forward from 0.2.1
+
+- The `MemoryStore.recent()` journal-starvation and ordering fix (see below)
+  is included in this release.
+
 ## 0.2.1 — 2026-07-17
 
 ### Fixed

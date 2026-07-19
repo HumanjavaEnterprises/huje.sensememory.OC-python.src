@@ -1,7 +1,7 @@
 {
   "slug": "sense-memory",
   "name": "sense-memory",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "summary": "Sovereign persistence for AI agents — encrypted key-value memories and journal entries on Nostr relays",
   "author": {
     "name": "Humanjava Enterprises",
@@ -17,6 +17,7 @@
     "encrypted",
     "nip-78",
     "nip-44",
+    "nip-04",
     "ai-identity",
     "sovereign"
   ],
@@ -27,7 +28,7 @@
     "python": ">=3.10"
   },
   "dependencies": [
-    "nostrkey>=0.1.1"
+    "nostrkey>=0.3.0"
   ],
   "env": {
     "NOSTRKEY_PASSPHRASE": {

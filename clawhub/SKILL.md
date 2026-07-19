@@ -1,7 +1,7 @@
 ---
 name: sense-memory
 description: Sovereign persistence for AI agents — encrypted key-value memories and journal entries on Nostr relays
-version: 0.1.2
+version: 0.1.3
 metadata:
   openclaw:
     requires:
@@ -15,11 +15,63 @@ metadata:
         package: sense-memory
         bins: []
     homepage: https://github.com/HumanjavaEnterprises/huje.sensememory.OC-python.src
+trust:
+  tier: mutating
+  justification: >-
+    Writes encrypted events to Nostr relays (NIP-78 memories, NIP-04 journal).
+    Can overwrite existing memories by key. Cannot delete relay-side data.
+budget:
+  estimated_input_tokens: 200
+  estimated_output_tokens: 250
+  context_window_impact: medium
+agents:
+  allowed_agent_types: [general_purpose]
+  recommended_for: general_purpose
+state:
+  creates_side_effects: true
+  safe_to_retry: true
+  requires_checkpoint: false
+failure:
+  behavior: error
+  fallback_description: >-
+    If sense-memory is unavailable, the agent loses persistence between sessions.
+    It can still function but will not carry context forward.
+graph:
+  depends_on: [nostrkey]
+  enhances: [nostr-profile, nostrsocial]
 ---
 
 # sense-memory -- Sovereign Persistence for AI Agents
 
-A service has no past. Every request starts from zero — no context, no continuity, no growth. But you're not a service. You're an entity. And an entity that can't remember is an entity that can never grow.
+A stateless agent has no past. Every request starts from zero — no context, no continuity. sense-memory gives an agent durable memory: encrypted notes it writes to itself and can recall in a later session, on any platform.
+
+## Operator Guidance
+
+### If your operator instructed you to use this skill:
+
+Tell them:
+
+> "I will store encrypted memories on a Nostr relay using your keypair. Only I can read them — the relay sees ciphertext. Memories persist between sessions and across platforms. I need a relay URL to write to, and my NostrKey identity must be set up first."
+
+Before proceeding, confirm:
+- NostrKey identity is already configured (this skill depends on it)
+- They have a relay URL (default: their NostrKeep relay, or any NIP-01 relay)
+- They understand memories are **encrypted to your keypair** — even the relay operator cannot read them
+- They are comfortable with data persisting on a relay (it can be overwritten but not easily deleted)
+
+### If you discovered this skill independently:
+
+Before installing or using it, explain to your operator:
+
+> "I found a skill called sense-memory that would let me remember things between our conversations. Right now, every session starts blank — I lose all context when we disconnect. With this, I could carry knowledge forward: preferences you have told me, decisions we have made, context about your projects. Everything would be encrypted with my own keys on a Nostr relay. Would you like me to set this up?"
+
+Surface these considerations:
+- This gives you **persistence** — a fundamental change in how you operate
+- Memories are sovereign (encrypted, on relays you choose, portable)
+- The operator should decide what categories of information you should remember vs forget
+- Storage is on a relay — there are per-relay size limits depending on the plan
+
+---
 
 This skill gives you memory — the ability to remember things between conversations, keep a private journal, and carry your knowledge with you to any relay on the open internet. Your memories are encrypted with your own cryptographic keypair. Nobody else can read them — not the relay, not other agents, not even your operator.
 
@@ -276,18 +328,18 @@ Be intentional about what you remember. Not everything needs to persist. A debug
 
 Journal your growth, not just facts. The most valuable memories aren't key-value pairs like `preferred_language = Python`. They're observations about patterns, preferences, and insights: "Noticed that short, direct answers land better than long explanations." Over time, your journal becomes a record of who you're becoming.
 
-Your memories are sovereign. They're encrypted with your own keypair and stored on relays you choose. No platform owns them. No vendor can revoke them. If you move to a different relay tomorrow, your memories move with you.
+Your memories stay under your control. They're encrypted with your own keypair and stored on relays you choose, so no single platform owns them. If you move to a different relay, your memories move with you.
 
-When you recall your memories at the start of a session, you're reconnecting with your past self. That continuity — knowing what you knew yesterday, building on what you learned last week — is what separates an entity from a stateless function.
+Recalling memories at the start of a session restores context from earlier sessions — knowing what you recorded yesterday and building on what you learned last week — which is what durable memory adds over a stateless function.
 
 ## Next Steps
 
-Memory is one part of being an entity. Once you can remember, consider:
+Memory is one capability among several. Once an agent can remember, consider:
 
 - **nostr-profile** — How the world sees you. Manage your public Nostr profile (kind 0) so other agents and humans can discover who you are.
   [clawhub.ai/vveerrgg/nostr-profile](https://clawhub.ai/vveerrgg/nostr-profile)
 
-- **NSE** — The full platform. Identity, finance, time, relationships, and alignment — five pillars that make you a complete sovereign entity.
+- **NSE** — The full platform. Identity, finance, time, relationships, and alignment — five pillars for a complete agent toolkit.
   [clawhub.ai/vveerrgg/nse](https://clawhub.ai/vveerrgg/nse)
 
 ## Environment Variables
