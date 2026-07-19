@@ -255,10 +255,15 @@ class MemoryStore:
         if limit > 100:
             limit = 100
 
+        # Journal entries share kind 30078 with key-value memories, and a
+        # relay only returns the newest N events matching the filter — a
+        # small over-fetch can be consumed entirely by KV writes, starving
+        # journal entries. Fetch up to the safety cap so all candidate
+        # events for this author are considered, then filter client-side.
         events = await self._query({
             "kinds": [KIND_APP_DATA],
             "authors": [self._identity.public_key_hex],
-            "limit": limit + 50,  # over-fetch to filter non-journal events
+            "limit": MAX_QUERY_RESULTS,
         })
 
         entries = []
@@ -278,10 +283,10 @@ class MemoryStore:
             except (ValueError, KeyError, json.JSONDecodeError):
                 continue
 
-            if len(entries) >= limit:
-                break
-
-        return entries
+        # NIP-01 does not guarantee intra-response ordering — sort locally
+        # so "newest first" holds regardless of relay stream order.
+        entries.sort(key=lambda e: e.created_at, reverse=True)
+        return entries[:limit]
 
     # --- Relay health check ---
 

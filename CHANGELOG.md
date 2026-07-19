@@ -1,0 +1,26 @@
+# Changelog
+
+## 0.2.1 — 2026-07-17
+
+### Fixed
+
+- `MemoryStore.recent()` could return an empty list or wrong-order results
+  despite journal entries existing on the relay (release-audit finding,
+  severity: high).
+  - Journal entries share kind 30078 with key-value memories, and the old
+    `limit + 50` over-fetch relied on the relay's newest-first window — a
+    burst of recent KV writes could fill the entire window and starve
+    journal entries out of the result. `recent()` now fetches up to the
+    `MAX_QUERY_RESULTS` safety cap so all candidate events for the author
+    are considered before filtering.
+  - Results were never sorted, so "newest first" depended on relay stream
+    order (which NIP-01 does not guarantee); an oldest-first stream
+    returned the OLDEST entries. `recent()` now sorts entries by
+    `created_at` descending locally and truncates to `limit`.
+- Added regression tests covering journal starvation by newer KV events,
+  oldest-first relay stream order, limit truncation keeping the newest
+  entries, and malformed-event tolerance.
+
+## 0.2.0
+
+- Multi-relay support, journal entries, NIP-09 forget, prior releases.
