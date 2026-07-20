@@ -46,10 +46,10 @@ Domain (domain)
 - `skills` — capabilities, tools, procedures the agent has learned
 
 **Facets** — types of knowledge within a domain:
-- `facts` — declarative knowledge ("Vergel prefers conventional commits")
+- `facts` — declarative knowledge ("Ada prefers tea")
 - `beliefs` — opinions and interpretations ("This architecture is better because...")
-- `decisions` — choices made and why ("We chose Orpheus over Kokoro because...")
-- `procedures` — how to do things ("Deploy VoxRelay: npm run build, wrangler deploy")
+- `decisions` — choices made and why ("We chose the async client over the sync one because...")
+- `procedures` — how to do things ("Deploy the demo: npm run build, then deploy")
 - `emotions` — felt experiences ("The breakthrough on March 28 felt significant")
 
 **Insights** — individual memories with a unique key.
@@ -58,7 +58,7 @@ Domain (domain)
 
 d-tag: `sense-memory/persona/{domain}/{facet}/{insight-key}`
 
-Example: `sense-memory/persona/people/facts/vergel-prefers-vanilla-js`
+Example: `sense-memory/persona/people/facts/ada-prefers-tea`
 
 v1 memories (flat): `sense-memory/{key}` (unchanged, treated as domain="flat")
 
@@ -154,18 +154,15 @@ For loading memory context into an LLM prompt, memories are compressed into a st
 
 ```
 [domain:people/facet:facts]
-vergel: vanilla-js, conventional-commits, no-coauthor, accessibility-first
-lisa: artist, teaches-workshops, partner
-ruca: dog, walking-companion, idea-catalyst
+ada: demo-persona, gardener, prefers-tea
 
-[domain:projects/facet:decisions]
-voxrelay-voice: orpheus-3b>kokoro (warmth, 3B params, emotion tags)
-voxrelay-pricing: lite-55/parttime-85/business-179/practice-349 (1% gross rev)
-nostrkeep-memory: build-own>fork-mempalace (paid service, no dependency)
+[domain:hobbies/facet:preferences]
+reading: sci-fi>fantasy (near-future settings)
+music: ambient-while-working, upbeat-on-walks
 
-[domain:self/facet:beliefs]
-sovereign-ai: every process needs its own nostr keypair
-aspirational-language: mirror the user's journey, never make them feel small
+[domain:self/facet:reminders]
+water-plants: every-other-day (basil wilts fast)
+stretch-breaks: hourly (sitting stiffens shoulders)
 ```
 
 ### Compression Rules

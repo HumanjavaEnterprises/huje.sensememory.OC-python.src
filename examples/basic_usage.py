@@ -12,8 +12,8 @@ async def main():
     store = MemoryStore(identity, os.environ.get("NOSTR_RELAY", "wss://relay.nostrkeep.com"))
 
     # Store some memories
-    await store.remember("user_name", "Vergel")
-    await store.remember("user_timezone", "America/Vancouver")
+    await store.remember("user_name", "Ada")
+    await store.remember("user_timezone", "America/New_York")
     print("Memories stored.")
 
     # Recall a specific memory
