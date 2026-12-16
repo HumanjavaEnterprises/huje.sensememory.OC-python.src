@@ -1,4 +1,4 @@
-"""Tests for PersonaMemory types — validation, decay, serialization."""
+"""Tests for PersonaMemory types: validation, decay, serialization."""
 
 import time
 import pytest

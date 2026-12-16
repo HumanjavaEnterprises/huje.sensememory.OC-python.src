@@ -1,4 +1,4 @@
-"""Basic sense-memory usage — remember, recall, journal."""
+"""Basic sense-memory usage: remember, recall, journal."""
 
 import asyncio
 import os

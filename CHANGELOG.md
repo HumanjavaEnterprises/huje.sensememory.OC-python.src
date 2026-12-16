@@ -1,12 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Adopted the shared open source repo standard: SECURITY.md with private GitHub reporting, CONTRIBUTING.md, CODE_OF_CONDUCT.md, issue and pull request templates, and a Support section in the README. All contact goes through GitHub.
+- Punctuation cleanup across docs, comments and messages. No behavior change.
+
 ## [0.3.2] - 2026-12-16
 
 ### Fixed
 
 - Replaced the retired NostrKeep relay default with `wss://nos.lol` (alternative: `wss://relay.damus.io`) in the README, examples, SKILL docs and ClawHub metadata. Memories use kind 30078 plus kind 5 deletions, which belong on a public relay for stored data. Added a test that fails if a shipped file names the retired relay.
 
-## 0.3.1 — 2026-07-21
+## [0.3.1] - 2026-07-21
 
 ### Security
 
@@ -22,17 +29,17 @@
   Verified against the local nostrkey 0.3.5 build: full suite and `pip-audit`
   green on `cryptography` 49.
 
-## 0.3.0 — 2026-07-19
+## [0.3.0] - 2026-07-19
 
 ### Added
 
-- `PersonaMemory` type — a domain/facet/insight structure with knowledge
+- `PersonaMemory` type: a domain/facet/insight structure with knowledge
   half-life, relevance decay, and lifecycle states
   (`STATE_ACTIVE`/`STATE_FADING`/`STATE_FORGOTTEN`/`STATE_DISSOLVED`),
   plus `IntrospectionReport` and the `DEFAULT_DOMAINS` / `DEFAULT_FACETS`
   constants. Exported from the package top level.
 - Taxonomy rename: wing→domain, hall→facet, room→insight.
-- `MemoryStore.__repr__` redaction — never exposes identity secrets.
+- `MemoryStore.__repr__` redaction: never exposes identity secrets.
 - sense-memory v2 design spec (`DESIGN-V2.md`) and Operator Guidance in
   `clawhub/SKILL.md`.
 
@@ -45,7 +52,7 @@
 - The `MemoryStore.recent()` journal-starvation and ordering fix (see below)
   is included in this release.
 
-## 0.2.1 — 2026-07-17
+## [0.2.1] - 2026-07-17
 
 ### Fixed
 
@@ -53,7 +60,7 @@
   despite journal entries existing on the relay (release-audit finding,
   severity: high).
   - Journal entries share kind 30078 with key-value memories, and the old
-    `limit + 50` over-fetch relied on the relay's newest-first window — a
+    `limit + 50` over-fetch relied on the relay's newest-first window: a
     burst of recent KV writes could fill the entire window and starve
     journal entries out of the result. `recent()` now fetches up to the
     `MAX_QUERY_RESULTS` safety cap so all candidate events for the author

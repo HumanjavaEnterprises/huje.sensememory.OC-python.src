@@ -1,4 +1,4 @@
-"""Tests for MemoryStore — validation and construction (no relay needed)."""
+"""Tests for MemoryStore: validation and construction (no relay needed)."""
 
 import json
 from dataclasses import dataclass, field
@@ -161,7 +161,7 @@ async def test_recent_sorts_newest_first_when_relay_streams_oldest_first():
 
 async def test_recent_truncates_to_limit_keeping_newest():
     # With more journal entries than limit, the NEWEST ones must be
-    # kept — under the old code an oldest-first stream kept the oldest.
+    # kept. Under the old code an oldest-first stream kept the oldest.
     events = [_journal_event(ts) for ts in range(1, 11)]  # oldest-first
     store = _make_store_with_events(events)
 
@@ -183,7 +183,7 @@ async def test_recent_queries_full_window_not_small_overfetch():
 async def test_recent_ignores_malformed_and_foreign_events():
     events = [
         _journal_event(500),
-        # journal d-tag but garbage content — must be skipped, not fatal
+        # journal d-tag but garbage content: must be skipped, not fatal
         FakeEvent(content="not json", created_at=600,
                   tags=[["d", f"{JOURNAL_D_TAG_PREFIX}600"]]),
         # no d-tag at all

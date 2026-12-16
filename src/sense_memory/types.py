@@ -1,4 +1,4 @@
-"""Data types for sense-memory — memories, journal entries, and persona memory."""
+"""Data types for sense-memory: memories, journal entries, and persona memory."""
 
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ class Memory:
     """A key-value memory stored as a replaceable event.
 
     Stored as kind 30078 (NIP-78) with d-tag "sense-memory/{key}".
-    Content is NIP-44 encrypted — only the agent can read it.
+    Content is NIP-44 encrypted: only the agent can read it.
     Writing the same key overwrites the previous value.
     """
     key: str
@@ -83,7 +83,7 @@ class JournalEntry:
     """An append-only journal entry.
 
     Stored as kind 30078 (NIP-78) with d-tag "sense-journal/{timestamp}".
-    Content is NIP-44 encrypted. Journal entries are append-only —
+    Content is NIP-44 encrypted. Journal entries are append-only:
     each gets a unique d-tag so they don't overwrite each other.
     """
     content: str

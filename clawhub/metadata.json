@@ -2,7 +2,7 @@
   "slug": "sense-memory",
   "name": "sense-memory",
   "version": "0.3.2",
-  "summary": "Sovereign persistence for AI agents — encrypted key-value memories and journal entries on Nostr relays",
+  "summary": "Sovereign persistence for AI agents: encrypted key-value memories and journal entries on Nostr relays",
   "author": {
     "name": "Humanjava Enterprises",
     "url": "https://huje.tools"
@@ -37,7 +37,7 @@
       "sensitive": true
     },
     "NOSTR_NSEC": {
-      "description": "Agent's Nostr private key (nsec or hex) — alternative to file-based identity",
+      "description": "Agent's Nostr private key (nsec or hex), alternative to file-based identity",
       "required": false,
       "sensitive": true
     },

@@ -1,4 +1,4 @@
-"""sense-memory — Sovereign persistence for OpenClaw AI agents."""
+"""sense-memory: Sovereign persistence for OpenClaw AI agents."""
 
 from .types import (
     Memory,

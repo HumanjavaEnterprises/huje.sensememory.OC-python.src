@@ -1,10 +1,10 @@
-"""MemoryStore — read and write sovereign memories on Nostr relays.
+"""MemoryStore: read and write sovereign memories on Nostr relays.
 
 An agent writes encrypted notes to itself on one or more relays.
 Key-value memories use NIP-78 replaceable events (write the same key = overwrite).
 Journal entries also use NIP-78 with unique d-tags (append-only stream).
 
-All content is NIP-44 encrypted — only the agent's own keypair can read them.
+All content is NIP-44 encrypted: only the agent's own keypair can read them.
 
 Multi-relay support: pass a list of relay URLs. Writes go to all relays
 (best-effort fanout). Reads use the first relay that responds.
@@ -59,7 +59,7 @@ class MemoryStore:
         self._identity = identity
 
     def __repr__(self) -> str:
-        """Redacted repr — never expose identity secrets."""
+        """Redacted repr: never expose identity secrets."""
         return (
             f"MemoryStore(pubkey={self._identity.public_key_hex[:8]}..., "
             f"relay_url={self._relay_url!r})"
@@ -211,7 +211,7 @@ class MemoryStore:
     # --- Journal entries (append-only, NIP-78 with unique d-tags) ---
 
     async def journal(self, content: str) -> str:
-        """Write a journal entry. Append-only — cannot be overwritten.
+        """Write a journal entry. Append-only: cannot be overwritten.
 
         Uses NIP-78 (kind 30078) with a unique d-tag per entry,
         so each journal entry is its own replaceable event that
@@ -263,7 +263,7 @@ class MemoryStore:
             limit = 100
 
         # Journal entries share kind 30078 with key-value memories, and a
-        # relay only returns the newest N events matching the filter — a
+        # relay only returns the newest N events matching the filter: a
         # small over-fetch can be consumed entirely by KV writes, starving
         # journal entries. Fetch up to the safety cap so all candidate
         # events for this author are considered, then filter client-side.
@@ -290,7 +290,7 @@ class MemoryStore:
             except (ValueError, KeyError, json.JSONDecodeError):
                 continue
 
-        # NIP-01 does not guarantee intra-response ordering — sort locally
+        # NIP-01 does not guarantee intra-response ordering: sort locally
         # so "newest first" holds regardless of relay stream order.
         entries.sort(key=lambda e: e.created_at, reverse=True)
         return entries[:limit]
