@@ -149,7 +149,7 @@ Ask the operator which relay to use:
 
 > "I need a relay to store my memories. Here are some options:
 >
-> - **wss://nos.lol** — reliable public relay (default)
+> - **wss://nos.lol**: reliable public relay (default)
 > - **wss://relay.damus.io** — popular public relay, widely used
 > - **wss://relay.snort.social** — another well-known public relay
 >
