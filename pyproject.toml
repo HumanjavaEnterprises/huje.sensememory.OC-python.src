@@ -33,7 +33,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "nostrkey>=0.3.5",
+    "nostrkey>=0.3.6",
 ]
 
 [project.optional-dependencies]

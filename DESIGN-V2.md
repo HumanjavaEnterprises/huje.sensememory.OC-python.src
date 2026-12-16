@@ -286,7 +286,7 @@ All v2 data stored as NIP-78 (kind 30078) events, NIP-44 encrypted.
 | Journal (v1) | kind 4 DM to self | `{ type, content, ts }` (unchanged) |
 | Introspection log | `sense-memory/introspection/{timestamp}` | `{ report: IntrospectionReport }` |
 
-### NostrKeep Tier Mapping
+### Tier Mapping
 
 | Feature | Free (huje.tools) | Keep ($7/mo) |
 |---------|-------------------|--------------|
@@ -330,7 +330,7 @@ MemPalace (milla-jovovich/mempalace) is the inspiration, not a dependency. We ta
 | No contradictions | Contradictions detected, old beliefs superseded |
 | No introspection | Active self-review — prune stale, surface conflicts |
 | MIT code dependency | Zero dependency — inspired by, not built on |
-| Free open source | Free tier (huje.tools) + paid tier (NostrKeep) |
+| Free open source | Free tier (huje.tools) + paid hosted tier |
 
 Same destination, different vehicle. Ours is sovereign.
 
