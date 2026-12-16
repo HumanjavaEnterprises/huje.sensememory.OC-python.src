@@ -37,6 +37,7 @@ class FakeRelay:
         self.down = down
         self.events = {}  # d-tag -> event
         self.published = []
+        self.queries = []
 
     def publish(self, event) -> bool:
         self.published.append(event)
@@ -51,6 +52,7 @@ class FakeRelay:
         return True
 
     def query(self, filters: dict) -> list:
+        self.queries.append(filters)
         events = [
             e for e in self.events.values()
             if e.kind in filters["kinds"]
@@ -135,6 +137,40 @@ async def test_remember_recall_roundtrip(relays, me):
 
     assert (await store.recall("k")).value == "v2"
     assert await store.recall("missing") is None
+
+
+def _sent_to_relay(relay) -> str:
+    """Everything the relay saw: query filters and published events."""
+    return json.dumps(relay.queries) + json.dumps([e.to_dict() for e in relay.published])
+
+
+async def test_recall_and_forget_do_not_send_key_name(relays, me):
+    store = MemoryStore(me, RELAY)
+    await store.remember("user_timezone", "America/Vancouver")
+    assert (await store.recall("user_timezone")).value == "America/Vancouver"
+    await store.forget("user_timezone")
+
+    assert "user_timezone" not in _sent_to_relay(relays[RELAY])
+    assert await store.recall("user_timezone") is None
+
+
+async def test_legacy_lookup_stops_once_none_exist(relays, me):
+    store = MemoryStore(me, RELAY)
+    await store.remember("k", "v")
+    await store.recall("k")
+    relays[RELAY].queries.clear()
+
+    await store.recall("k")
+    assert all("#d" in q for q in relays[RELAY].queries)
+
+
+async def test_legacy_entry_found_without_sending_key_name(relays, me):
+    legacy = _legacy_event(me, "old_key", "old")
+    relays[RELAY].events[_d(legacy)] = legacy
+    store = MemoryStore(me, RELAY)
+
+    assert (await store.recall("old_key")).value == "old"
+    assert "old_key" not in json.dumps(relays[RELAY].queries)
 
 
 def test_persona_memory_opaque_d_tag(me):

@@ -64,6 +64,8 @@ class MemoryStore:
             raise ValueError("relay_url must be a non-empty string or list of strings")
 
         self._identity = identity
+        # Set once a full listing shows no legacy cleartext d-tags exist.
+        self._no_legacy = False
 
     def __repr__(self) -> str:
         """Redacted repr: never expose identity secrets."""
@@ -136,12 +138,13 @@ class MemoryStore:
         """
         _validate_key(key)
 
-        # Query the opaque d-tag and the legacy cleartext one; newest wins.
+        # The opaque entry plus any legacy cleartext one; newest wins.
         events = await self._query({
             "kinds": [KIND_APP_DATA],
             "authors": [self._identity.public_key_hex],
-            "#d": [self._kv_d_tag(key), f"{D_TAG_PREFIX}{key}"],
+            "#d": [self._kv_d_tag(key)],
         })
+        events += await self._legacy_events(key)
 
         if not events:
             return None
@@ -206,6 +209,27 @@ class MemoryStore:
             "authors": [self._identity.public_key_hex],
         })
 
+    async def _legacy_events(self, key: str) -> list:
+        """Events stored under the legacy cleartext d-tag for `key`.
+
+        Found by listing this agent's events and matching locally, so the
+        key name is never sent to the relay in a query filter. Skipped once
+        a full listing has shown that no legacy entries exist.
+        """
+        if self._no_legacy:
+            return []
+        events = await self._query_all()
+        legacy = [e for e in events if self._is_legacy(e)]
+        if not legacy and len(events) < MAX_QUERY_RESULTS:
+            self._no_legacy = True
+        return [e for e in legacy if self._d_tag(e) == f"{D_TAG_PREFIX}{key}"]
+
+    @staticmethod
+    def _is_legacy(event) -> bool:
+        """True if the event's d-tag is in the legacy cleartext form."""
+        d_tag = MemoryStore._d_tag(event)
+        return d_tag.startswith(D_TAG_PREFIX) and not d_tag.startswith(OPAQUE_D_TAG_PREFIX)
+
     def _kv_entries(self, events: list, legacy_only: bool = False) -> dict[str, tuple]:
         """Map each memory key to its newest (event, decrypted data).
 
@@ -213,10 +237,9 @@ class MemoryStore:
         """
         entries: dict[str, tuple] = {}
         for event in sorted(events, key=self._newest):
-            d_tag = self._d_tag(event)
-            if not d_tag.startswith(D_TAG_PREFIX):
+            if not self._d_tag(event).startswith(D_TAG_PREFIX):
                 continue
-            if legacy_only and d_tag.startswith(OPAQUE_D_TAG_PREFIX):
+            if legacy_only and not self._is_legacy(event):
                 continue
 
             try:
@@ -239,8 +262,13 @@ class MemoryStore:
             The event ID of the deletion event.
         """
         _validate_key(key)
-        # Delete the opaque entry and any legacy cleartext one.
-        return await self._publish_deletion([self._kv_d_tag(key), f"{D_TAG_PREFIX}{key}"])
+        # Delete the opaque entry and any legacy cleartext one. The legacy
+        # d-tag is named only if such an event exists, so forgetting a key
+        # does not tell the relay its name.
+        d_tags = [self._kv_d_tag(key)]
+        if await self._legacy_events(key):
+            d_tags.append(f"{D_TAG_PREFIX}{key}")
+        return await self._publish_deletion(d_tags)
 
     async def _publish_deletion(self, d_tags: list[str]) -> str:
         """Publish one NIP-09 deletion covering the given d-tags."""
