@@ -51,9 +51,9 @@ class TestPersonaMemoryConstruction:
         with pytest.raises(AttributeError):
             m.value = "changed"
 
-    def test_d_tag(self):
+    def test_legacy_d_tag(self):
         m = PersonaMemory(domain="projects", facet="decisions", key="chose-orpheus", value="warm voice")
-        assert m.d_tag == "sense-memory/persona/projects/decisions/chose-orpheus"
+        assert m.legacy_d_tag == "sense-memory/persona/projects/decisions/chose-orpheus"
 
 
 # ─── Validation ──────────────────────────────────────────────────────

@@ -5,6 +5,10 @@ Key-value memories use NIP-78 replaceable events (write the same key = overwrite
 Journal entries also use NIP-78 with unique d-tags (append-only stream).
 
 All content is NIP-44 encrypted: only the agent's own keypair can read them.
+Key-value d-tags are opaque (see types.opaque_d_tag), so the relay does not
+see memory key names. It still sees the author pubkey, the event kind, timing
+and sizes. Entries written before 0.3.4 used a cleartext d-tag; they are
+still read and deleted, and migrate() rewrites them.
 
 Multi-relay support: pass a list of relay URLs. Writes go to all relays
 (best-effort fanout). Reads use the first relay that responds.
@@ -23,11 +27,14 @@ from .types import (
     KIND_APP_DATA,
     KIND_DELETION,
     D_TAG_PREFIX,
+    OPAQUE_D_TAG_PREFIX,
     JOURNAL_D_TAG_PREFIX,
+    MAX_PAYLOAD_BYTES,
     MAX_QUERY_RESULTS,
     RELAY_TIMEOUT,
     _validate_key,
     _validate_relay_url,
+    opaque_d_tag,
 )
 
 
@@ -62,7 +69,7 @@ class MemoryStore:
         """Redacted repr: never expose identity secrets."""
         return (
             f"MemoryStore(pubkey={self._identity.public_key_hex[:8]}..., "
-            f"relay_url={self._relay_url!r})"
+            f"relay_urls={self._relay_urls!r})"
         )
 
     @property
@@ -87,33 +94,31 @@ class MemoryStore:
 
         Args:
             key: Memory key (max 256 chars, no slashes or null bytes).
-            value: Memory value (max 65000 chars).
+            value: Memory value (max 65000 chars, and the encoded entry
+                must fit the NIP-44 limit of 65535 UTF-8 bytes).
 
         Returns:
             The event ID of the stored memory.
+
+        Raises:
+            ValueError: If the key or value is invalid or too large.
+            ConnectionError: If no relay accepted the write.
         """
         memory = Memory(key=key, value=value)
-
-        payload = json.dumps({
+        return await self._publish_kv({
             "type": "sense-memory:kv",
             "key": memory.key,
             "value": memory.value,
             "ts": memory.created_at,
         })
 
-        encrypted = encrypt(
-            self._identity.private_key_hex,
-            self._identity.public_key_hex,
-            payload,
-        )
-
-        d_tag = f"{D_TAG_PREFIX}{key}"
+    async def _publish_kv(self, data: dict) -> str:
+        """Encrypt a key-value payload and publish it under its opaque d-tag."""
         signed = self._identity.sign_event(
             kind=KIND_APP_DATA,
-            content=encrypted,
-            tags=[["d", d_tag]],
+            content=self._encrypt_content(data),
+            tags=[["d", self._kv_d_tag(data["key"])]],
         )
-
         await self._publish_to_all(signed)
         return signed.id
 
@@ -125,21 +130,23 @@ class MemoryStore:
 
         Returns:
             The Memory if found, None otherwise.
+
+        Raises:
+            ConnectionError: If every relay failed to answer.
         """
         _validate_key(key)
-        d_tag = f"{D_TAG_PREFIX}{key}"
 
+        # Query the opaque d-tag and the legacy cleartext one; newest wins.
         events = await self._query({
             "kinds": [KIND_APP_DATA],
             "authors": [self._identity.public_key_hex],
-            "#d": [d_tag],
-            "limit": 1,
+            "#d": [self._kv_d_tag(key), f"{D_TAG_PREFIX}{key}"],
         })
 
         if not events:
             return None
 
-        event = events[0]
+        event = max(events, key=self._newest)
         data = self._decrypt_content(event.content)
 
         # Verify the decrypted key matches what was queried
@@ -162,30 +169,65 @@ class MemoryStore:
         Returns:
             List of all Memory objects.
         """
-        events = await self._query({
+        return [
+            Memory(key=key, value=data["value"], created_at=data.get("ts", event.created_at))
+            for key, (event, data) in self._kv_entries(await self._query_all()).items()
+        ]
+
+    async def migrate(self) -> int:
+        """Rewrite entries that still use the legacy cleartext d-tag.
+
+        Before 0.3.4 the memory key was visible to the relay in the d-tag.
+        For each such entry this republishes the newest value under the
+        opaque d-tag (unless a newer opaque entry already exists), then
+        deletes the legacy event (NIP-09). Safe to run more than once.
+
+        A relay that ignores deletion requests keeps the old event, and a
+        relay may have logged the old key names already.
+
+        Returns:
+            The number of legacy entries removed.
+        """
+        events = await self._query_all()
+        current = self._kv_entries(events)
+        legacy = self._kv_entries(events, legacy_only=True)
+
+        for key, (event, data) in legacy.items():
+            if current[key][0] is event:
+                await self._publish_kv(data)
+            await self._publish_deletion([f"{D_TAG_PREFIX}{key}"])
+
+        return len(legacy)
+
+    async def _query_all(self) -> list:
+        """Fetch all of this agent's kind 30078 events."""
+        return await self._query({
             "kinds": [KIND_APP_DATA],
             "authors": [self._identity.public_key_hex],
         })
 
-        memories = []
-        for event in events:
-            # Only include sense-memory KV events (check d-tag prefix)
-            d_tags = [t[1] for t in event.tags if len(t) >= 2 and t[0] == "d"]
-            if not d_tags or not d_tags[0].startswith(D_TAG_PREFIX):
+    def _kv_entries(self, events: list, legacy_only: bool = False) -> dict[str, tuple]:
+        """Map each memory key to its newest (event, decrypted data).
+
+        Covers opaque and legacy d-tags; with legacy_only, legacy ones only.
+        """
+        entries: dict[str, tuple] = {}
+        for event in sorted(events, key=self._newest):
+            d_tag = self._d_tag(event)
+            if not d_tag.startswith(D_TAG_PREFIX):
+                continue
+            if legacy_only and d_tag.startswith(OPAQUE_D_TAG_PREFIX):
                 continue
 
             try:
                 data = self._decrypt_content(event.content)
                 if data.get("type") == "sense-memory:kv":
-                    memories.append(Memory(
-                        key=data["key"],
-                        value=data["value"],
-                        created_at=data.get("ts", event.created_at),
-                    ))
-            except (ValueError, KeyError, json.JSONDecodeError):
+                    Memory(key=data["key"], value=data["value"])
+                    entries[data["key"]] = (event, data)
+            except (ValueError, KeyError, TypeError, AttributeError):
                 continue  # Skip malformed events
 
-        return memories
+        return entries
 
     async def forget(self, key: str) -> str:
         """Delete a memory by key (NIP-09 deletion event).
@@ -197,12 +239,18 @@ class MemoryStore:
             The event ID of the deletion event.
         """
         _validate_key(key)
-        d_tag = f"{D_TAG_PREFIX}{key}"
+        # Delete the opaque entry and any legacy cleartext one.
+        return await self._publish_deletion([self._kv_d_tag(key), f"{D_TAG_PREFIX}{key}"])
 
+    async def _publish_deletion(self, d_tags: list[str]) -> str:
+        """Publish one NIP-09 deletion covering the given d-tags."""
         signed = self._identity.sign_event(
             kind=KIND_DELETION,
             content="Forgotten",
-            tags=[["a", f"{KIND_APP_DATA}:{self._identity.public_key_hex}:{d_tag}"]],
+            tags=[
+                ["a", f"{KIND_APP_DATA}:{self._identity.public_key_hex}:{d_tag}"]
+                for d_tag in d_tags
+            ],
         )
 
         await self._publish_to_all(signed)
@@ -225,17 +273,11 @@ class MemoryStore:
         """
         entry = JournalEntry(content=content)
 
-        payload = json.dumps({
+        encrypted = self._encrypt_content({
             "type": "sense-memory:journal",
             "content": entry.content,
             "ts": entry.created_at,
         })
-
-        encrypted = encrypt(
-            self._identity.private_key_hex,
-            self._identity.public_key_hex,
-            payload,
-        )
 
         # Unique d-tag per entry ensures append-only (no overwrite)
         d_tag = f"{JOURNAL_D_TAG_PREFIX}{entry.created_at}"
@@ -276,8 +318,7 @@ class MemoryStore:
         entries = []
         for event in events:
             # Only include journal events
-            d_tags = [t[1] for t in event.tags if len(t) >= 2 and t[0] == "d"]
-            if not d_tags or not d_tags[0].startswith(JOURNAL_D_TAG_PREFIX):
+            if not self._d_tag(event).startswith(JOURNAL_D_TAG_PREFIX):
                 continue
 
             try:
@@ -326,30 +367,37 @@ class MemoryStore:
     async def _publish_to_all(self, signed) -> None:
         """Fan out a signed event to all configured relays.
 
-        Best-effort: continues even if some relays fail.
-        Raises if ALL relays fail.
+        Best-effort: continues even if some relays fail. A relay that
+        answers the write with a rejection counts as failed.
+
+        Raises:
+            ConnectionError: If no relay accepted the event.
         """
-        errors = []
+        failed = []
         for url in self._relay_urls:
             try:
                 async def _pub():
                     async with RelayClient(url) as relay:
-                        await relay.publish(signed)
-                await asyncio.wait_for(_pub(), timeout=RELAY_TIMEOUT)
-            except Exception as e:
-                errors.append((url, e))
+                        return await relay.publish(signed)
+                if not await asyncio.wait_for(_pub(), timeout=RELAY_TIMEOUT):
+                    failed.append(url)
+            except Exception:
+                failed.append(url)
 
-        if len(errors) == len(self._relay_urls):
-            relay_list = ", ".join(url for url, _ in errors)
+        if len(failed) == len(self._relay_urls):
             raise ConnectionError(
-                f"Failed to publish to all relays: {relay_list}"
+                f"Failed to publish to all relays: {', '.join(failed)}"
             )
 
     async def _query(self, filters: dict) -> list:
         """Query relays with a safety cap on results.
 
         Tries each relay in order, returns results from the first
-        that responds successfully.
+        that responds successfully. An empty list means that relay has
+        no matching events.
+
+        Raises:
+            ConnectionError: If every relay failed to answer.
         """
         for url in self._relay_urls:
             try:
@@ -367,7 +415,38 @@ class MemoryStore:
             except Exception:
                 continue  # Try next relay
 
-        return []  # All relays failed
+        raise ConnectionError(
+            f"Failed to query all relays: {', '.join(self._relay_urls)}"
+        )
+
+    def _kv_d_tag(self, key: str) -> str:
+        """The opaque d-tag for a key-value memory."""
+        return opaque_d_tag(self._identity.private_key_hex, f"kv/{key}")
+
+    @staticmethod
+    def _d_tag(event) -> str:
+        """The event's d-tag, or "" if it has none."""
+        return next((t[1] for t in event.tags if len(t) >= 2 and t[0] == "d"), "")
+
+    @staticmethod
+    def _newest(event) -> tuple:
+        """Sort key: newest event last; on a tie the opaque form wins."""
+        return (event.created_at, MemoryStore._d_tag(event).startswith(OPAQUE_D_TAG_PREFIX))
+
+    def _encrypt_content(self, data: dict) -> str:
+        """Serialize and encrypt event content, enforcing the NIP-44 size limit."""
+        payload = json.dumps(data, ensure_ascii=False)
+        size = len(payload.encode("utf-8"))
+        if size > MAX_PAYLOAD_BYTES:
+            raise ValueError(
+                f"Content too large for NIP-44 ({size} UTF-8 bytes once encoded). "
+                f"Maximum is {MAX_PAYLOAD_BYTES}."
+            )
+        return encrypt(
+            self._identity.private_key_hex,
+            self._identity.public_key_hex,
+            payload,
+        )
 
     def _decrypt_content(self, encrypted_content: str) -> dict:
         """Decrypt and parse event content."""

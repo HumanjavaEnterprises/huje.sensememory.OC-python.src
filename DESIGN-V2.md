@@ -28,7 +28,7 @@ v2 adds new methods alongside v1. No breaking changes.
 
 ## Palace Structure
 
-Inspired by the ancient Greek memory palace technique and MemPalace's implementation. Memories are organized into a three-level hierarchy stored in NIP-78 d-tags.
+Inspired by the ancient Greek memory palace technique and MemPalace's implementation. Memories are organized into a three-level hierarchy. The hierarchy lives inside the encrypted content; the NIP-78 d-tag is an opaque keyed hash of it.
 
 ### Levels
 
@@ -56,11 +56,15 @@ Domain (domain)
 
 ### Storage Format
 
-d-tag: `sense-memory/persona/{domain}/{facet}/{insight-key}`
+d-tag: `sense-memory/v1/{hmac}`, where `{hmac}` is hex HMAC-SHA256 of the logical name under a secret derived from the private key: `SHA-256("sense-memory/d-tag/v1" || private key)`. The relay never sees domain, facet or key; they live only inside the ciphertext.
 
-Example: `sense-memory/persona/people/facts/ada-prefers-tea`
+Logical name: `persona/{domain}/{facet}/{insight-key}`
 
-v1 memories (flat): `sense-memory/{key}` (unchanged, treated as domain="flat")
+Example: `persona/people/facts/ada-prefers-tea`
+
+v1 memories (flat): logical name `kv/{key}` (treated as domain="flat")
+
+Before 0.3.4 the d-tag was the cleartext `sense-memory/{key}`. Those events are still read and deleted, and `MemoryStore.migrate()` rewrites them.
 
 ---
 
@@ -189,7 +193,7 @@ Use theme-based scoring (inspired by sense-wonder's `reflect()`):
 ### Future: Embedding-Based Search
 
 When Workers AI embeddings are available:
-- Store embedding alongside each memory (as a separate NIP-78 event: `sense-memory/embed/{key}`)
+- Store embedding alongside each memory (as a separate NIP-78 event, logical name `embed/{key}`)
 - Cosine similarity search across embeddings
 - Hybrid: theme score + embedding similarity + relevance decay
 
@@ -278,20 +282,20 @@ All v2 data stored as NIP-78 (kind 30078) events, NIP-44 encrypted.
 
 ### Event Layout
 
-| What | d-tag | Content (encrypted JSON) |
+| What | Logical name (hashed into the d-tag) | Content (encrypted JSON) |
 |------|-------|--------------------------|
-| Persona memory | `sense-memory/persona/{domain}/{facet}/{key}` | `{ type, domain, facet, key, value, relevance, halflife_days, last_accessed, access_count, connections, contradicts, superseded_by, themes, source, confidence, state, created_at }` |
-| Embedding | `sense-memory/embed/{key}` | `{ key, embedding: float[], model, created_at }` |
-| Flat memory (v1) | `sense-memory/{key}` | `{ type, key, value, ts }` (unchanged) |
-| Journal (v1) | kind 4 DM to self | `{ type, content, ts }` (unchanged) |
-| Introspection log | `sense-memory/introspection/{timestamp}` | `{ report: IntrospectionReport }` |
+| Persona memory | `persona/{domain}/{facet}/{key}` | `{ type, domain, facet, key, value, relevance, halflife_days, last_accessed, access_count, connections, contradicts, superseded_by, themes, source, confidence, state, created_at }` |
+| Embedding | `embed/{key}` | `{ key, embedding: float[], model, created_at }` |
+| Flat memory (v1) | `kv/{key}` | `{ type, key, value, ts }` |
+| Journal (v1) | none: cleartext d-tag `sense-journal/{timestamp}` | `{ type, content, ts }` (unchanged) |
+| Introspection log | `introspection/{timestamp}` | `{ report: IntrospectionReport }` |
 
 ---
 
 ## Build Order
 
 1. **PersonaMemory type**: dataclass with all fields, validation, serialization
-2. **persona_remember / persona_recall**: store and retrieve with d-tag hierarchy
+2. **persona_remember / persona_recall**: store and retrieve by domain, facet and key (opaque d-tag)
 3. **Relevance decay**: current_relevance() function, state transitions
 4. **persona_search**: theme-based scoring (no embeddings yet)
 5. **persona_compress**: compressed format output
@@ -332,7 +336,7 @@ Same destination, different vehicle. Ours is sovereign.
 - 31 tests passing
 
 ### Next (v2 store methods)
-1. persona_remember(): store on relay with d-tag hierarchy
+1. persona_remember(): store on relay under an opaque d-tag
 2. persona_recall(): retrieve by domain/facet/key
 3. persona_search(): theme-based weighted search
 4. persona_compress(): compressed context for LLM loading
@@ -345,6 +349,6 @@ Same destination, different vehicle. Ours is sovereign.
 - MemPalace (milla-jovovich/mempalace): inspiration for structured memory and compression concepts
 - sense-wonder `reflect()`: weighted theme scoring model
 - NIP-78 (kind 30078): replaceable events for structured app data
-- NIP-44: ChaCha20-Poly1305 encryption
+- NIP-44 v2: ChaCha20 with HMAC-SHA256 encryption
 - Archon Object Model: domains map to archon attribute domains
 - NSE Five Pillars: each pillar writes to a persona domain

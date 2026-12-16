@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.3.4] - 2026-12-16
+
+### Security
+
+- **Memory key names no longer reach the relay.** The d-tag of a key-value memory was `sense-memory/{key}` in cleartext. New writes use `sense-memory/v1/` plus a hex HMAC-SHA256 of the logical name, under a secret derived from the private key (`SHA-256("sense-memory/d-tag/v1" || private key)`). The key lives only inside the ciphertext. `PersonaMemory.d_tag` is replaced by `opaque_d_tag(private_key_hex)`, so domain and facet are hidden too; the old value is available as `legacy_d_tag`.
+- Docs corrected on what the relay can see: not content or key names, but still the author pubkey, the event kind, timing and sizes, and whether an event is a journal entry.
+- `remember()`, `journal()` and `forget()` now check the relay's answer. A rejected write counts as a failure for that relay, and `ConnectionError` is raised if no relay accepted it. Before, a rejected write was reported as success.
+- Reads raise `ConnectionError` when every relay fails, instead of returning an empty result that looked like "not found". An empty answer from a working relay is still "not found".
+- Requires `nostrkey>=0.3.8`, which verifies the id and signature of every event a relay returns and matches the publish answer to the event id.
+
+### Added
+
+- `MemoryStore.migrate()`: rewrites entries that still use the legacy cleartext d-tag and deletes the old events. `recall()`, `recall_all()` and `forget()` handle both forms without it (newest wins; forget deletes both). A relay that ignores deletion requests keeps the old events.
+- `opaque_d_tag(private_key_hex, name)` in `sense_memory.types`.
+
+### Fixed
+
+- `MemoryStore.__repr__` raised `AttributeError`. It now shows a truncated pubkey and the relay URLs, never secrets.
+- `remember()` and `journal()` reject content over the NIP-44 limit (65535 UTF-8 bytes once encoded) with a clear `ValueError` before anything is sent. Payloads are now encoded as UTF-8 rather than ASCII escapes, so non-ASCII text is not inflated.
+- Docs said the journal was a kind 4 DM to self and that NIP-44 used ChaCha20-Poly1305. The code uses kind 30078 for the journal and NIP-44 v2 (ChaCha20 with HMAC-SHA256); README, SKILL and DESIGN-V2 now say so.
+
 ## [0.3.3] - 2026-12-16
 
 ### Changed

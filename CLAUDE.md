@@ -29,21 +29,20 @@ python3 -m twine upload dist/sense_memory-X.Y.Z*
 npx clawhub publish ./clawhub --slug sense-memory --name "sense-memory" --version X.Y.Z --tags latest --changelog "..."
 ```
 
-Version must be bumped in 3 places: `pyproject.toml`, `__init__.py`, `clawhub/metadata.json`
+Version must be bumped in 4 places: `pyproject.toml`, `__init__.py`, `clawhub/metadata.json`, `clawhub/SKILL.md`
 
 ## Conventions
 
 - Python 3.10+, hatchling build, ruff linter (100 char line length)
-- Dependency: `nostrkey>=0.3.0` only
+- Dependency: `nostrkey>=0.3.8` only
 - Import matches package name: `pip install sense-memory` → `from sense_memory import MemoryStore`
-- Key-value memories use NIP-78 (kind 30078) replaceable events with d-tag `sense-memory/{key}`
-- Journal entries use NIP-04 (kind 4) DMs to self (author = recipient = agent pubkey)
+- Key-value memories use NIP-78 (kind 30078) replaceable events with an opaque d-tag (`types.opaque_d_tag`); the legacy cleartext `sense-memory/{key}` form is read, deleted and migrated, never written
+- Journal entries use NIP-78 (kind 30078) with a unique d-tag `sense-journal/{timestamp}`
 - All content NIP-44 encrypted: only the agent can read its own memories
 - Memory keys: max 256 chars, no slashes/backslashes/null bytes/path traversal
 - Content length capped at 65000 chars
 - Relay queries capped at 1000 events (memory exhaustion prevention)
 - Frozen dataclasses for Memory and JournalEntry
-- Version must be bumped in 3 places: pyproject.toml, __init__.py, clawhub/metadata.json
 
 ## TODO: Before Next Push
 

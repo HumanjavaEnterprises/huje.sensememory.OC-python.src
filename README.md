@@ -69,9 +69,31 @@ asyncio.run(main())
 | Mode | Nostr Kind | Behavior | Use Case |
 |------|-----------|----------|----------|
 | Key-value | 30078 (NIP-78) | Replaceable by key | Preferences, state, facts |
-| Journal | 4 (NIP-04 DM to self) | Append-only | Conversation logs, observations |
+| Journal | 30078 (NIP-78, unique d-tag per entry) | Append-only | Conversation logs, observations |
 
-Both modes encrypt content with NIP-44. Only the agent's keypair can decrypt. Any Nostr relay that supports these event kinds will work. No custom infrastructure needed.
+Both modes encrypt content with NIP-44 v2 (ChaCha20 with HMAC-SHA256). Only the agent's keypair can decrypt. Any Nostr relay that stores kind 30078 events will work. No custom infrastructure needed.
+
+### What the relay can see
+
+The relay cannot read memory content or key names. It still sees the author pubkey, the event kind, when each event was written and how large it is, and it can tell journal entries from key-value memories.
+
+- **Key names are hidden.** The d-tag of a key-value memory is `sense-memory/v1/` plus a hex HMAC-SHA256 of the key name, under a secret derived from the agent's private key. The real key lives only inside the ciphertext.
+- **Journal d-tags** are `sense-journal/{timestamp}`: no content, but they mark the event as a journal entry.
+- **Size limit.** An entry must fit the NIP-44 limit of 65535 UTF-8 bytes once encoded. `remember()` and `journal()` raise `ValueError` up front if it does not.
+
+### Migrating from 0.3.3 or earlier
+
+Before 0.3.4 the d-tag was `sense-memory/{key}`, so the relay could read key names. `recall()`, `recall_all()` and `forget()` handle both forms (newest wins; forget deletes both). To rewrite old entries under opaque d-tags and delete the legacy events:
+
+```python
+migrated = await store.migrate()
+```
+
+A relay that ignores deletion requests keeps the old events, and key names already sent to a relay may have been logged.
+
+### Errors
+
+`remember()`, `journal()` and `forget()` raise `ConnectionError` if no relay accepted the write (a rejection counts as a failure). Reads raise `ConnectionError` if every relay failed; an empty answer from a working relay means "not found".
 
 ## API
 
@@ -83,16 +105,16 @@ Both modes encrypt content with NIP-44. Only the agent's keypair can decrypt. An
 | `forget(key)` | `str` | Delete a memory (NIP-09). Returns event ID. |
 | `journal(content)` | `str` | Write an append-only journal entry. Returns event ID. |
 | `recent(limit=20)` | `list[JournalEntry]` | Retrieve recent journal entries. |
+| `migrate()` | `int` | Rewrite legacy cleartext d-tag entries. Returns how many were removed. |
 
 ## NIPs Used
 
 | NIP | Purpose |
 |-----|---------|
 | NIP-01 | Basic event structure and relay protocol |
-| NIP-04 | DM to self (journal entries) |
 | NIP-09 | Event deletion (forget) |
-| NIP-44 | Encryption for all stored content |
-| NIP-78 | App-specific replaceable data (key-value memories) |
+| NIP-44 | Encryption for all stored content (v2) |
+| NIP-78 | App-specific replaceable data (key-value memories and journal entries) |
 
 ## OpenClaw Skill
 

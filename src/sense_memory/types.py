@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import hashlib
+import hmac
 import math
 import time
 
@@ -12,14 +14,25 @@ KIND_APP_DATA = 30078
 # NIP-09 event deletion
 KIND_DELETION = 5
 
-# Prefix for d-tags to namespace our memories
+# Namespace prefix for our d-tags. Before 0.3.4 the memory key followed it in
+# cleartext ("sense-memory/{key}"); that legacy form is still read and deleted.
 D_TAG_PREFIX = "sense-memory/"
+
+# Prefix for opaque d-tags (0.3.4 and later): followed by a keyed hash of the
+# logical name. Legacy keys cannot contain "/", so the two forms never collide.
+OPAQUE_D_TAG_PREFIX = "sense-memory/v1/"
+
+# Domain separator for the d-tag secret derived from the private key
+_D_TAG_DOMAIN = b"sense-memory/d-tag/v1"
 
 # Prefix for journal entries (also NIP-78, append-only via unique d-tags)
 JOURNAL_D_TAG_PREFIX = "sense-journal/"
 
 # Max content length to prevent relay abuse
 MAX_CONTENT_LENGTH = 65000
+
+# NIP-44 v2 plaintext limit: the encrypted JSON payload, in UTF-8 bytes
+MAX_PAYLOAD_BYTES = 65535
 
 # Max memories per query to prevent memory exhaustion
 MAX_QUERY_RESULTS = 1000
@@ -47,6 +60,19 @@ def _validate_key(key: str) -> None:
         raise ValueError(f"Memory key contains path traversal: {key!r}")
 
 
+def opaque_d_tag(private_key_hex: str, name: str) -> str:
+    """Return the opaque d-tag for a logical name such as "kv/{key}".
+
+    The tag is OPAQUE_D_TAG_PREFIX plus hex HMAC-SHA256(secret, name), where
+    secret = SHA-256("sense-memory/d-tag/v1" || private key). It is stable
+    for one identity, so replaceable events still overwrite by name, but a
+    relay cannot read or guess the name from it.
+    """
+    secret = hashlib.sha256(_D_TAG_DOMAIN + bytes.fromhex(private_key_hex)).digest()
+    digest = hmac.new(secret, name.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{OPAQUE_D_TAG_PREFIX}{digest}"
+
+
 def _validate_relay_url(relay_url: str) -> None:
     """Reject relay URLs that are not secure WebSocket (SSRF prevention)."""
     if not isinstance(relay_url, str) or not relay_url.startswith("wss://"):
@@ -59,8 +85,8 @@ def _validate_relay_url(relay_url: str) -> None:
 class Memory:
     """A key-value memory stored as a replaceable event.
 
-    Stored as kind 30078 (NIP-78) with d-tag "sense-memory/{key}".
-    Content is NIP-44 encrypted: only the agent can read it.
+    Stored as kind 30078 (NIP-78) with an opaque d-tag (see opaque_d_tag).
+    The key and value live only in the NIP-44 encrypted content.
     Writing the same key overwrites the previous value.
     """
     key: str
@@ -151,9 +177,8 @@ class PersonaMemory:
     Organized by domain (broad area) and facet (type of knowledge).
     Has a relevance score that decays over time unless accessed or connected.
 
-    Stored as kind 30078 (NIP-78) with d-tag:
-        sense-memory/persona/{domain}/{facet}/{key}
-    Content is NIP-44 encrypted.
+    Stored as kind 30078 (NIP-78) with an opaque d-tag (see opaque_d_tag).
+    Domain, facet and key live only in the NIP-44 encrypted content.
     """
     domain: str
     facet: str
@@ -196,9 +221,14 @@ class PersonaMemory:
             raise ValueError(f"halflife_days must be positive, got {self.halflife_days}")
 
     @property
-    def d_tag(self) -> str:
-        """The NIP-78 d-tag for this memory."""
+    def legacy_d_tag(self) -> str:
+        """The pre-0.3.4 cleartext d-tag. For finding old events only."""
         return f"{PERSONA_D_TAG_PREFIX}{self.domain}/{self.facet}/{self.key}"
+
+    def opaque_d_tag(self, private_key_hex: str) -> str:
+        """The NIP-78 d-tag for this memory: reveals no domain, facet or key."""
+        name = f"persona/{self.domain}/{self.facet}/{self.key}"
+        return opaque_d_tag(private_key_hex, name)
 
     def current_relevance(self, now: float | None = None) -> float:
         """Calculate current relevance based on time decay and connections.

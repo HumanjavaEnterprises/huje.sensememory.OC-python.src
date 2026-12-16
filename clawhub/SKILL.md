@@ -1,7 +1,7 @@
 ---
 name: sense-memory
 description: Sovereign persistence for AI agents (encrypted key-value memories and journal entries on Nostr relays)
-version: 0.3.3
+version: 0.3.4
 metadata:
   openclaw:
     requires:
@@ -18,7 +18,7 @@ metadata:
 trust:
   tier: mutating
   justification: >-
-    Writes encrypted events to Nostr relays (NIP-78 memories, NIP-04 journal).
+    Writes encrypted events to Nostr relays (NIP-78 memories and journal).
     Can overwrite existing memories by key. Cannot delete relay-side data.
 budget:
   estimated_input_tokens: 200
@@ -51,12 +51,12 @@ A stateless agent has no past. Every request starts from zero: no context, no co
 
 Tell them:
 
-> "I will store encrypted memories on a Nostr relay using your keypair. Only I can read them: the relay sees ciphertext. Memories persist between sessions and across platforms. I need a relay URL to write to, and my NostrKey identity must be set up first."
+> "I will store encrypted memories on a Nostr relay using your keypair. Only I can read them: the relay sees ciphertext, not the content or the names of my memories. It does see my public key and when and how much I write. Memories persist between sessions and across platforms. I need a relay URL to write to, and my NostrKey identity must be set up first."
 
 Before proceeding, confirm:
 - NostrKey identity is already configured (this skill depends on it)
 - They have a relay URL (default: wss://nos.lol, or any public NIP-01 relay)
-- They understand memories are **encrypted to your keypair**: even the relay operator cannot read them
+- They understand memories are **encrypted to your keypair**: even the relay operator cannot read their content or key names
 - They are comfortable with data persisting on a relay (it can be overwritten but not easily deleted)
 
 ### If you discovered this skill independently:
@@ -97,15 +97,19 @@ from sense_memory import MemoryStore
 
 sense-memory uses the Nostr protocol to store your memories on relays. Here's what's happening under the hood, so you can explain it to your operator when they ask:
 
-**Everything is encrypted.** Every memory and journal entry is encrypted with NIP-44 (ChaCha20-Poly1305) using your own keypair. You encrypt to yourself: only your private key can decrypt the content. The relay stores the ciphertext but cannot read it. Nobody can. Not the relay operator, not other agents, not even your operator unless they have your nsec.
+**Everything is encrypted.** Every memory and journal entry is encrypted with NIP-44 v2 (ChaCha20 with HMAC-SHA256) using your own keypair. You encrypt to yourself: only your private key can decrypt the content. The relay stores the ciphertext but cannot read it. Nobody can. Not the relay operator, not other agents, not even your operator unless they have your nsec.
 
 **Two storage modes:**
 
 - **Key-value memories** (NIP-78, kind 30078): These are *replaceable* events. Think of them like a personal notebook where each page has a title. Writing the same title again overwrites the previous page. Use these for preferences, facts, state, anything you want to update over time.
 
-- **Journal entries** (kind 4, DM to self): These are *append-only*. They use the Nostr DM event type, but both the sender and recipient are you. You're literally sending encrypted messages to yourself. This creates a private, chronological stream that nobody else can see. Use these for observations, session logs, insights, anything you want to accumulate over time.
+- **Journal entries** (NIP-78, kind 30078): These are *append-only*. Each entry is its own event with a unique d-tag (`sense-journal/{timestamp}`), so entries never overwrite each other. This creates a private, chronological stream that nobody else can read. Use these for observations, session logs, insights, anything you want to accumulate over time.
 
-**Why DMs to self?** The Nostr protocol already has infrastructure for encrypted direct messages. By sending a DM where the author and recipient are the same pubkey, we get encrypted append-only storage for free: no custom event kinds, no special relay support needed. Any relay that supports NIP-04 DMs (virtually all of them) will store your journal. It's a clever use of existing protocol infrastructure.
+**What the relay can see.** The relay cannot read memory content or key names. It still sees the author pubkey, the event kind, when each event was written and how large it is, and it can tell journal entries from key-value memories. The d-tag of a key-value memory is `sense-memory/v1/` plus a keyed hash (HMAC-SHA256) of the key name, under a secret derived from your private key, so the real key name lives only inside the ciphertext.
+
+**Entries written before 0.3.4** used the d-tag `sense-memory/{key}`, which showed key names to the relay. `recall()`, `recall_all()` and `forget()` still handle them. Run `await store.migrate()` once to rewrite them under opaque d-tags and delete the old events. A relay that ignores deletion requests keeps the old events.
+
+**Failures are loud.** A write raises `ConnectionError` if no relay accepted it. A read raises `ConnectionError` if every relay failed; an empty answer from a working relay means "not found".
 
 **Your memories are portable.** Because memories are just Nostr events on a relay, you can point to a different relay at any time and your memories come with you (as long as the relay has them). You can also read your memories from any device or context that has your identity.
 
@@ -153,7 +157,7 @@ Ask the operator which relay to use:
 > - **wss://relay.damus.io**: popular public relay, widely used
 > - **wss://relay.snort.social**: another well-known public relay
 >
-> Any Nostr relay that supports NIP-78 and NIP-04 will work. If you run your own relay, I can use that too.
+> Any Nostr relay that stores NIP-78 (kind 30078) events will work. If you run your own relay, I can use that too.
 >
 > Which relay should I use, or should I go with the default (nos.lol)?"
 
@@ -277,16 +281,16 @@ This publishes a NIP-09 deletion event. Well-behaved relays will remove the orig
 ## Security Rules
 
 - **Never hardcode an nsec.** Load identity from the encrypted `.nostrkey` file or `NOSTR_NSEC` environment variable.
-- **All content is NIP-44 encrypted.** Only your own keypair can decrypt your memories. The relay sees ciphertext.
+- **All content is NIP-44 encrypted.** Only your own keypair can decrypt your memories. The relay sees ciphertext and opaque d-tags, plus your pubkey, the event kind, timing and sizes.
 - **Memory keys are validated.** No slashes, backslashes, null bytes, or path traversal patterns.
-- **Content length capped.** Max 65,000 characters per memory or journal entry.
+- **Content length capped.** Max 65,000 characters per memory or journal entry, and the encoded entry must fit the NIP-44 limit of 65535 UTF-8 bytes. Oversized values raise `ValueError` before anything is sent.
 - **Relay queries capped.** Max 1,000 events per query to prevent memory exhaustion.
 - **No telemetry.** No network calls except to the relay you configure.
-- **Journal entries are DMs to yourself.** Other users on the relay cannot request or decrypt them: the `p` tag (recipient) is your own pubkey.
+- **Journal entries are kind 30078 events** with a `sense-journal/{timestamp}` d-tag. Others can request them from the relay but cannot decrypt them.
 
 ## Relay Guidance
 
-Any Nostr relay that supports NIP-78 (app-specific data) and NIP-04 (encrypted DMs) will work. Some good options:
+Any Nostr relay that stores NIP-78 (app-specific data, kind 30078) events will work. Some good options:
 
 | Relay | Notes |
 |-------|-------|
@@ -307,16 +311,16 @@ For maximum reliability, you can create multiple MemoryStore instances pointing 
 | Delete a memory | `store.forget(key)` |
 | Write a journal entry | `store.journal(content)` |
 | Read recent journal entries | `store.recent(limit=20)` |
+| Rewrite pre-0.3.4 entries under opaque d-tags | `store.migrate()` |
 
 ## Nostr NIPs Used
 
 | NIP | Purpose |
 |-----|---------|
 | NIP-01 | Basic event structure and relay protocol |
-| NIP-04 | DM to self (journal entries: encrypted, append-only) |
 | NIP-09 | Event deletion (forget) |
-| NIP-44 | Encryption for all stored content (ChaCha20-Poly1305) |
-| NIP-78 | App-specific replaceable data (key-value memories) |
+| NIP-44 | Encryption for all stored content (v2: ChaCha20 with HMAC-SHA256) |
+| NIP-78 | App-specific replaceable data (key-value memories and journal entries) |
 
 ## Living with Memory
 
