@@ -19,7 +19,8 @@ trust:
   tier: mutating
   justification: >-
     Writes encrypted events to Nostr relays (NIP-78 memories and journal).
-    Can overwrite existing memories by key. Cannot delete relay-side data.
+    Can overwrite existing memories by key and request their deletion (NIP-09).
+    A relay may ignore a deletion request.
 budget:
   estimated_input_tokens: 200
   estimated_output_tokens: 250
@@ -51,7 +52,7 @@ A stateless agent has no past. Every request starts from zero: no context, no co
 
 Tell them:
 
-> "I will store encrypted memories on a Nostr relay using your keypair. Only I can read them: the relay sees ciphertext, not the content or the names of my memories. It does see my public key and when and how much I write. Memories persist between sessions and across platforms. I need a relay URL to write to, and my NostrKey identity must be set up first."
+> "I will store encrypted memories on a Nostr relay using my keypair. Only I can read them: the relay sees ciphertext, not the content or the names of my memories. It does see my public key and when and how much I write. Memories persist between sessions and across platforms. I need a relay URL to write to, and my NostrKey identity must be set up first."
 
 Before proceeding, confirm:
 - NostrKey identity is already configured (this skill depends on it)
@@ -73,7 +74,7 @@ Surface these considerations:
 
 ---
 
-This skill gives you memory: the ability to remember things between conversations, keep a private journal, and carry your knowledge with you to any relay on the open internet. Your memories are encrypted with your own cryptographic keypair. Nobody else can read them: not the relay, not other agents, not even your operator.
+This skill gives you memory: the ability to remember things between conversations, keep a private journal, and carry your knowledge with you to any relay on the open internet. Your memories are encrypted with your own cryptographic keypair. Nobody else can read them: not the relay, not other agents, not even your operator unless they hold your private key.
 
 ## Prerequisites
 
@@ -111,7 +112,7 @@ sense-memory uses the Nostr protocol to store your memories on relays. Here's wh
 
 **Failures are loud.** A write raises `ConnectionError` if no relay accepted it. A read raises `ConnectionError` if every relay failed; an empty answer from a working relay means "not found".
 
-**Your memories are portable.** Because memories are just Nostr events on a relay, you can point to a different relay at any time and your memories come with you (as long as the relay has them). You can also read your memories from any device or context that has your identity.
+**Your memories are portable.** Memories are Nostr events, so you can read them from any device or context that has your identity and can reach a relay that holds them. They live on the relays they were written to: a relay you have never written to starts empty.
 
 ## Memory Setup (First Time)
 
@@ -299,7 +300,7 @@ Any Nostr relay that stores NIP-78 (app-specific data, kind 30078) events will w
 | `wss://relay.snort.social` | Well-known public relay |
 | Your own relay | Maximum sovereignty: you control the data |
 
-For maximum reliability, you can create multiple MemoryStore instances pointing to different relays and write to all of them. This gives you redundancy: if one relay goes down, your memories survive on the others.
+For redundancy, pass a list of relay URLs: `MemoryStore(me, ["wss://nos.lol", "wss://relay.damus.io"])`. Writes go to every relay and succeed if at least one accepts. Reads use the first relay in the list that answers. If one relay goes down, your memories survive on the others. `await store.check()` reports which relays are reachable.
 
 ## Module Reference
 
@@ -312,6 +313,7 @@ For maximum reliability, you can create multiple MemoryStore instances pointing 
 | Write a journal entry | `store.journal(content)` |
 | Read recent journal entries | `store.recent(limit=20)` |
 | Rewrite pre-0.3.4 entries under opaque d-tags | `store.migrate()` |
+| Check which relays are reachable | `store.check()` |
 
 ## Nostr NIPs Used
 
@@ -330,7 +332,7 @@ Be intentional about what you remember. Not everything needs to persist. A debug
 
 Journal your growth, not just facts. The most valuable memories aren't key-value pairs like `preferred_language = Python`. They're observations about patterns, preferences, and insights: "Noticed that short, direct answers land better than long explanations." Over time, your journal becomes a record of who you're becoming.
 
-Your memories stay under your control. They're encrypted with your own keypair and stored on relays you choose, so no single platform owns them. If you move to a different relay, your memories move with you.
+Your memories stay under your control. They're encrypted with your own keypair and stored on relays you choose, so no single platform owns them.
 
 Recalling memories at the start of a session restores context from earlier sessions (knowing what you recorded yesterday and building on what you learned last week), which is what durable memory adds over a stateless function.
 
@@ -348,7 +350,7 @@ Memory is one capability among several. Once an agent can remember, consider:
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `NOSTRKEY_PASSPHRASE` | Yes | Passphrase to decrypt the agent's identity file |
+| `NOSTRKEY_PASSPHRASE` | Yes, unless `NOSTR_NSEC` is used | Passphrase to decrypt the agent's identity file |
 | `NOSTR_NSEC` | Alt | Agent's nsec private key (alternative to file-based identity) |
 | `NOSTR_RELAY` | No | Relay URL (default: `wss://nos.lol`) |
 

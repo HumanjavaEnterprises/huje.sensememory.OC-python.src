@@ -30,8 +30,6 @@ The agent's keypair is the thread that runs through everything. One identity, ma
 pip install sense-memory
 ```
 
-> **Coordinated 2026-07 correctness release.** The whole Nostr library family was audited together and is verified against a shared spine of known-answer test vectors (NIP-44 v2, NIP-49, NIP-19 TLV, BIP-340) so encode/decode bugs can't hide inside self-round-trip tests. `recent()` returns newest first regardless of relay stream order. See [`CHANGELOG.md`](./CHANGELOG.md).
-
 ## Quick Start
 
 ```python
@@ -78,8 +76,8 @@ Both modes encrypt content with NIP-44 v2 (ChaCha20 with HMAC-SHA256). Only the 
 The relay cannot read memory content or key names. It still sees the author pubkey, the event kind, when each event was written and how large it is, and it can tell journal entries from key-value memories.
 
 - **Key names are hidden.** The d-tag of a key-value memory is `sense-memory/v1/` plus a hex HMAC-SHA256 of the key name, under a secret derived from the agent's private key. The real key lives only inside the ciphertext.
-- **Journal d-tags** are `sense-journal/{timestamp}`: no content, but they mark the event as a journal entry.
-- **Size limit.** An entry must fit the NIP-44 limit of 65535 UTF-8 bytes once encoded. `remember()` and `journal()` raise `ValueError` up front if it does not.
+- **Journal d-tags** are `sense-journal/{timestamp}`: no content, but they mark the event as a journal entry and carry the time it was written.
+- **Size limit.** A value or journal entry is at most 65000 characters, and the encoded entry must fit the NIP-44 limit of 65535 UTF-8 bytes. `remember()` and `journal()` raise `ValueError` up front if it does not.
 
 ### Migrating from 0.3.3 or earlier
 
@@ -97,15 +95,18 @@ A relay that ignores deletion requests keeps the old events, and key names alrea
 
 ## API
 
-| Function | Returns | Description |
+`MemoryStore(identity, relay_url)` takes one `wss://` relay URL or a list of them. With a list, writes go to every relay and succeed if at least one accepts; reads use the first relay that answers.
+
+| Method | Returns | Description |
 |----------|---------|-------------|
 | `remember(key, value)` | `str` | Store or overwrite a memory. Returns event ID. |
 | `recall(key)` | `Memory \| None` | Retrieve a memory by key. |
 | `recall_all()` | `list[Memory]` | Retrieve all stored memories. |
 | `forget(key)` | `str` | Delete a memory (NIP-09). Returns event ID. |
 | `journal(content)` | `str` | Write an append-only journal entry. Returns event ID. |
-| `recent(limit=20)` | `list[JournalEntry]` | Retrieve recent journal entries. |
+| `recent(limit=20)` | `list[JournalEntry]` | Retrieve recent journal entries, newest first (limit capped at 100). |
 | `migrate()` | `int` | Rewrite legacy cleartext d-tag entries. Returns how many were removed. |
+| `check()` | `dict[str, bool]` | Report which of the configured relays are reachable. |
 
 ## NIPs Used
 

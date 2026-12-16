@@ -1,5 +1,7 @@
 # sense-memory v2: Sovereign Memory with Palace Structure, Decay, and Introspection
 
+> **Status: design.** The v2 types (`PersonaMemory`, `IntrospectionReport`) are built. The `persona_*` store methods described here are not: `MemoryStore` has the v1 methods plus `migrate()` and `check()`. See [Current Status](#current-status).
+
 ## Philosophy
 
 Human memory isn't a database. It's a living system where knowledge ages, connections strengthen recall, contradictions trigger revision, and forgetting is as important as remembering. sense-memory v2 models this.
@@ -15,14 +17,14 @@ An AI agent's memory should:
 ## v1 → v2 Compatibility
 
 v1 API stays unchanged:
-- `remember(key, value)`: still works, stores in the "flat" domain
+- `remember(key, value)`: still works (v2 will treat these as the "flat" domain)
 - `recall(key)`: still works
 - `recall_all()`: still works
 - `forget(key)`: still works
 - `journal(content)`: still works
 - `recent(limit)`: still works
 
-v2 adds new methods alongside v1. No breaking changes.
+v2 will add new methods alongside v1. No breaking changes.
 
 ---
 
@@ -75,7 +77,7 @@ Every memory has a relevance score that decays over time unless reinforced.
 ### Scoring
 
 ```python
-@dataclass
+@dataclass(frozen=True)
 class PersonaMemory:
     domain: str
     facet: str
@@ -85,33 +87,34 @@ class PersonaMemory:
     # Lifecycle
     relevance: float = 1.0       # starts at 1.0
     halflife_days: float = 30.0  # score halves every 30 days by default
-    last_accessed: float         # timestamp of last recall
-    last_reinforced: float       # timestamp of last connection/reference
+    last_accessed: float         # timestamp of last recall (default: now)
+    last_reinforced: float       # timestamp of last connection/reference (default: now)
     access_count: int = 0        # total times recalled
 
     # Connections
-    connections: list[str] = []  # keys of related memories
-    contradicts: list[str] = []  # keys of contradicted memories
-    superseded_by: str | None = None  # if newer memory replaces this
+    connections: tuple[str, ...] = ()  # keys of related memories
+    contradicts: tuple[str, ...] = ()  # keys of contradicted memories
+    superseded_by: str | None = None   # if newer memory replaces this
 
     # Metadata
-    themes: list[str] = []       # searchable themes
+    themes: tuple[str, ...] = () # searchable themes
     source: str = ""             # where this knowledge came from
     confidence: float = 1.0      # how confident the agent is (0-1)
     state: str = "active"        # active | fading | forgotten | dissolved
 
-    created_at: float
+    created_at: float            # default: now
 ```
 
 ### Decay Function
 
 ```python
+# Built as the method PersonaMemory.current_relevance(now=None)
 def current_relevance(memory: PersonaMemory, now: float) -> float:
     """Calculate current relevance based on time decay."""
-    days_since_access = (now - memory.last_accessed) / 86400
+    days_since_access = max(0, (now - memory.last_accessed) / 86400)
     decay = 0.5 ** (days_since_access / memory.halflife_days)
 
-    # Boost for connections (each connection adds 10% to halflife)
+    # Boost for connections (each connection multiplies the score by a further 10%)
     connection_boost = 1.0 + (len(memory.connections) * 0.1)
 
     # Penalty for contradictions
@@ -126,17 +129,19 @@ def current_relevance(memory: PersonaMemory, now: float) -> float:
 
 ### State Transitions
 
+`PersonaMemory.compute_state()` returns the state for the current score. What each state does below is planned store behavior.
+
 ```
-Active (relevance > 0.3)
+Active (relevance >= 0.3)
   → in search results, loaded in context, fully accessible
   → accessing resets relevance to 1.0
 
-Fading (0.1 - 0.3)
+Fading (0.1 up to 0.3)
   → in search results only if directly relevant
   → not auto-loaded in context
   → can be accessed (which revives to Active)
 
-Forgotten (0.01 - 0.1)
+Forgotten (0.01 up to 0.1)
   → NOT in search results
   → still on relay, encrypted, recoverable
   → explicit recall by exact key still works
@@ -203,26 +208,31 @@ When Workers AI embeddings are available:
 
 Periodic self-review of the memory palace. Can be triggered by the agent or run on a schedule.
 
-### `introspect() → IntrospectionReport`
+### `persona_introspect() → IntrospectionReport`
+
+The report type is built; it refers to memories by key:
 
 ```python
-@dataclass
+@dataclass(frozen=True)
 class IntrospectionReport:
-    total_memories: int
-    active: int
-    fading: int
-    forgotten: int
+    total_memories: int = 0
+    active: int = 0
+    fading: int = 0
+    forgotten: int = 0
+    dissolved: int = 0
 
     # What needs attention
-    contradictions: list[tuple[PersonaMemory, PersonaMemory]]  # pairs that contradict
-    stale_beliefs: list[PersonaMemory]   # beliefs with low confidence + low relevance
-    orphaned: list[PersonaMemory]        # memories with no connections
-    overloaded_facets: list[str]         # facets with too many active memories
+    contradictions: tuple[tuple[str, str], ...] = ()  # pairs of keys that contradict
+    stale_beliefs: tuple[str, ...] = ()      # keys of beliefs with low confidence + low relevance
+    orphaned: tuple[str, ...] = ()           # keys with no connections
+    overloaded_facets: tuple[str, ...] = ()  # domain/facet combos with too many active memories
 
     # Suggestions
-    suggested_connections: list[tuple[PersonaMemory, PersonaMemory]]  # memories that should be linked
-    suggested_revisions: list[PersonaMemory]   # beliefs that may need updating
-    suggested_compressions: list[str]         # domains that could be compressed
+    suggested_connections: tuple[tuple[str, str], ...] = ()  # pairs that should be linked
+    suggested_revisions: tuple[str, ...] = ()                # keys of beliefs needing update
+    pruned_count: int = 0                                    # how many memories changed state
+
+    timestamp: float  # default: now
 ```
 
 ### Contradiction Detection
@@ -246,15 +256,19 @@ During introspection:
 
 ## API (v2 additions)
 
+The v2 methods below are planned, not built.
+
 ```python
 class MemoryStore:
-    # v1 (unchanged)
+    # v1 (built)
     async def remember(key, value) -> str
     async def recall(key) -> Memory | None
     async def recall_all() -> list[Memory]
     async def forget(key) -> str
     async def journal(content) -> str
     async def recent(limit) -> list[JournalEntry]
+    async def migrate() -> int
+    async def check() -> dict[str, bool]
 
     # v2: Persona
     async def persona_remember(domain, facet, key, value, themes=[], connections=[]) -> str
@@ -278,13 +292,13 @@ class MemoryStore:
 
 ## Storage on Nostr
 
-All v2 data stored as NIP-78 (kind 30078) events, NIP-44 encrypted.
+All v2 data is to be stored as NIP-78 (kind 30078) events, NIP-44 encrypted. Of the rows below, only the flat memory and the journal are written today.
 
 ### Event Layout
 
 | What | Logical name (hashed into the d-tag) | Content (encrypted JSON) |
 |------|-------|--------------------------|
-| Persona memory | `persona/{domain}/{facet}/{key}` | `{ type, domain, facet, key, value, relevance, halflife_days, last_accessed, access_count, connections, contradicts, superseded_by, themes, source, confidence, state, created_at }` |
+| Persona memory | `persona/{domain}/{facet}/{key}` | `{ type, domain, facet, key, value, relevance, halflife_days, last_accessed, last_reinforced, access_count, connections, contradicts, superseded_by, themes, source, confidence, state, created_at }` |
 | Embedding | `embed/{key}` | `{ key, embedding: float[], model, created_at }` |
 | Flat memory (v1) | `kv/{key}` | `{ type, key, value, ts }` |
 | Journal (v1) | none: cleartext d-tag `sense-journal/{timestamp}` | `{ type, content, ts }` (unchanged) |

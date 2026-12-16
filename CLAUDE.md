@@ -12,8 +12,8 @@ pytest -v
 ## Structure
 
 - `src/sense_memory/`: package source
-  - `types.py`: Memory, JournalEntry, constants, key validation
-  - `store.py`: MemoryStore (main entry point: remember, recall, journal, forget)
+  - `types.py`: Memory, JournalEntry, PersonaMemory, IntrospectionReport, `opaque_d_tag`, constants, key validation
+  - `store.py`: MemoryStore (main entry point: remember, recall, recall_all, forget, journal, recent, migrate, check)
 - `tests/`: pytest suite
 - `clawhub/`: OpenClaw skill metadata
 - `examples/`: runnable examples
@@ -40,16 +40,16 @@ Version must be bumped in 4 places: `pyproject.toml`, `__init__.py`, `clawhub/me
 - Journal entries use NIP-78 (kind 30078) with a unique d-tag `sense-journal/{timestamp}`
 - All content NIP-44 encrypted: only the agent can read its own memories
 - Memory keys: max 256 chars, no slashes/backslashes/null bytes/path traversal
-- Content length capped at 65000 chars
+- Content length capped at 65000 chars, and the encoded entry at the NIP-44 limit of 65535 UTF-8 bytes
+- Relay URLs must be `wss://`; one URL or a list (writes fan out, reads use the first relay that answers)
+- A write raises `ConnectionError` if no relay accepted it; a read raises it if every relay failed
+- PersonaMemory and IntrospectionReport are types only: MemoryStore has no persona methods yet (see `DESIGN-V2.md`)
 - Relay queries capped at 1000 events (memory exhaustion prevention)
-- Frozen dataclasses for Memory and JournalEntry
+- Frozen dataclasses for Memory, JournalEntry, PersonaMemory and IntrospectionReport
 
 ## TODO: Before Next Push
 
-- [ ] Red team security audit (follow social-value pattern from 2026-03-19)
+- [ ] Red team security audit (follow social-value pattern from 2026-03-19). Still open:
   - SecretStr wrapper for nsec/passphrase fields (prevent repr/traceback leaks)
   - Sanitized exceptions (SenseMemoryError): never leak nsec in stack traces
-  - Input validation helpers (_validate_key, _validate_content) on all entry points
-  - Path traversal hardening on relay URLs
-  - Tests proving each security property (input rejection, error sanitization)
-  - Target: match social-value's 57-test / 19-finding audit standard
+  - Tests proving error sanitization
