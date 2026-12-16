@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sense-memory"
-version = "0.3.4"
-description = "Sovereign persistence for OpenClaw AI agents: encrypted memories on Nostr relays"
+version = "0.3.5"
+description = "Sovereign persistence for AI agents: encrypted memories on Nostr relays"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -16,7 +16,6 @@ keywords = [
     "nostr",
     "memory",
     "persistence",
-    "openclaw",
     "ai",
     "sovereign",
     "encrypted",
@@ -44,10 +43,10 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://huje.tools"
+Homepage = "https://nse.dev"
 Repository = "https://github.com/HumanjavaEnterprises/huje.sensememory.OC-python.src"
 Issues = "https://github.com/HumanjavaEnterprises/huje.sensememory.OC-python.src/issues"
-Documentation = "https://huje.tools"
+Documentation = "https://nse.dev"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/sense_memory"]

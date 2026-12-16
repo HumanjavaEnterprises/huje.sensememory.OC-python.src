@@ -1,6 +1,6 @@
 # sense-memory
 
-Sovereign persistence for OpenClaw AI agents. Part of the huje.tools ecosystem.
+Sovereign persistence for AI agents. Part of NSE (Nostr Secure Enclave), see https://nse.dev.
 
 ## Build & Test
 
@@ -15,7 +15,7 @@ pytest -v
   - `types.py`: Memory, JournalEntry, PersonaMemory, IntrospectionReport, `opaque_d_tag`, constants, key validation
   - `store.py`: MemoryStore (main entry point: remember, recall, recall_all, forget, journal, recent, migrate, check)
 - `tests/`: pytest suite
-- `clawhub/`: OpenClaw skill metadata
+- `clawhub/`: ClawHub skill bundle
 - `examples/`: runnable examples
 
 ## Publish

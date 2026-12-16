@@ -2,7 +2,7 @@
 
 **Give your AI agent a memory.**
 
-Sovereign persistence for OpenClaw agents: encrypted memories stored on Nostr relays using the agent's own keypair. Nobody else can read them.
+Sovereign persistence for AI agents: encrypted memories stored on Nostr relays using the agent's own keypair. Nobody else can read them.
 
 ## Why?
 
@@ -117,9 +117,9 @@ A relay that ignores deletion requests keeps the old events, and key names alrea
 | NIP-44 | Encryption for all stored content (v2) |
 | NIP-78 | App-specific replaceable data (key-value memories and journal entries) |
 
-## OpenClaw Skill
+## ClawHub Skill
 
-sense-memory is published on [ClawHub](https://clawhub.ai) as the `sense-memory` skill. It's part of the [huje.tools](https://huje.tools) collection, open-source tools for the agentic age.
+sense-memory is published on [ClawHub](https://clawhub.ai) as the `sense-memory` skill. It's part of NSE (Nostr Secure Enclave), see https://nse.dev.
 
 ## License
 

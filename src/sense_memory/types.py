@@ -108,9 +108,10 @@ class Memory:
 class JournalEntry:
     """An append-only journal entry.
 
-    Stored as kind 30078 (NIP-78) with d-tag "sense-journal/{timestamp}".
-    Content is NIP-44 encrypted. Journal entries are append-only:
-    each gets a unique d-tag so they don't overwrite each other.
+    MemoryStore.journal stores it as kind 30078 (NIP-78) with d-tag
+    "sense-journal/{created_at}". Content is NIP-44 encrypted. The d-tag
+    is the entry's float timestamp, so entries written at different times
+    do not overwrite each other.
     """
     content: str
     created_at: float = field(default_factory=time.time)
@@ -177,8 +178,9 @@ class PersonaMemory:
     Organized by domain (broad area) and facet (type of knowledge).
     Has a relevance score that decays over time unless accessed or connected.
 
-    Stored as kind 30078 (NIP-78) with an opaque d-tag (see opaque_d_tag).
-    Domain, facet and key live only in the NIP-44 encrypted content.
+    A type only: MemoryStore does not store persona memories yet (see
+    DESIGN-V2.md). The opaque_d_tag method gives the d-tag such an event
+    would use; it reveals no domain, facet or key.
     """
     domain: str
     facet: str
@@ -233,8 +235,10 @@ class PersonaMemory:
     def current_relevance(self, now: float | None = None) -> float:
         """Calculate current relevance based on time decay and connections.
 
-        Relevance decays with a halflife. Connections boost it.
-        Contradictions penalize it. Superseded memories decay 4x faster.
+        Relevance decays with a halflife since last_accessed. The result is
+        multiplied by (1 + 0.1 * connections), so it can exceed relevance;
+        each contradiction halves it, and a superseded memory's
+        decay factor is raised to the 4th power. state is not consulted.
         """
         if now is None:
             now = time.time()
@@ -246,7 +250,7 @@ class PersonaMemory:
         # Base decay
         decay = 0.5 ** (days_since_access / self.halflife_days)
 
-        # Connection boost (each connection adds 10% to effective halflife)
+        # Connection boost: each connection adds 0.1 to the multiplier
         connection_boost = 1.0 + (len(self.connections) * 0.1)
 
         # Contradiction penalty
@@ -259,7 +263,8 @@ class PersonaMemory:
         return self.relevance * decay * connection_boost * contradiction_penalty
 
     def compute_state(self, now: float | None = None) -> str:
-        """Determine what state this memory should be in based on current relevance."""
+        """Return the state current_relevance(now) maps to, using the
+        THRESHOLD_* cutoffs. Does not change the memory (it is frozen)."""
         score = self.current_relevance(now)
         if score >= THRESHOLD_FADING:
             return STATE_ACTIVE

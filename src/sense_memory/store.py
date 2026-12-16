@@ -39,7 +39,7 @@ from .types import (
 
 
 class MemoryStore:
-    """Sovereign persistence for an OpenClaw agent.
+    """Sovereign persistence for an AI agent.
 
     Stores encrypted memories on Nostr relays using the agent's
     own identity. Nobody else can read them.
@@ -95,7 +95,8 @@ class MemoryStore:
         """Store a key-value memory. Overwrites if the key already exists.
 
         Args:
-            key: Memory key (max 256 chars, no slashes or null bytes).
+            key: Memory key (max 256 chars, no slashes, backslashes, null
+                bytes or "..").
             value: Memory value (max 65000 chars, and the encoded entry
                 must fit the NIP-44 limit of 65535 UTF-8 bytes).
 
@@ -169,8 +170,15 @@ class MemoryStore:
     async def recall_all(self) -> list[Memory]:
         """Recall all stored memories.
 
+        Reads at most 1000 events (MAX_QUERY_RESULTS) from the first relay
+        that answers. When a key has both an opaque and a legacy entry, the
+        newest wins. Malformed events are skipped.
+
         Returns:
             List of all Memory objects.
+
+        Raises:
+            ConnectionError: If every relay failed to answer.
         """
         return [
             Memory(key=key, value=data["value"], created_at=data.get("ts", event.created_at))
@@ -190,6 +198,10 @@ class MemoryStore:
 
         Returns:
             The number of legacy entries removed.
+
+        Raises:
+            ConnectionError: If every relay failed to answer the listing,
+                or no relay accepted a write.
         """
         events = await self._query_all()
         current = self._kv_entries(events)
@@ -260,6 +272,11 @@ class MemoryStore:
 
         Returns:
             The event ID of the deletion event.
+
+        Raises:
+            ValueError: If the key is invalid.
+            ConnectionError: If no relay accepted the deletion, or the
+                lookup for a legacy entry found no relay to answer.
         """
         _validate_key(key)
         # Delete the opaque entry and any legacy cleartext one. The legacy
@@ -298,6 +315,10 @@ class MemoryStore:
 
         Returns:
             The event ID of the journal entry.
+
+        Raises:
+            ValueError: If the content is empty or too large.
+            ConnectionError: If no relay accepted the write.
         """
         entry = JournalEntry(content=content)
 
@@ -322,10 +343,14 @@ class MemoryStore:
         """Recall recent journal entries.
 
         Args:
-            limit: Maximum number of entries to return (default 20, max 100).
+            limit: Maximum number of entries to return (default 20). Values
+                below 1 are raised to 1 and values above 100 lowered to 100.
 
         Returns:
             List of JournalEntry objects, newest first.
+
+        Raises:
+            ConnectionError: If every relay failed to answer.
         """
         if limit < 1:
             limit = 1

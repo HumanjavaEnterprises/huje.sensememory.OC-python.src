@@ -1,7 +1,7 @@
 ---
 name: sense-memory
 description: Sovereign persistence for AI agents (encrypted key-value memories and journal entries on Nostr relays)
-version: 0.3.4
+version: 0.3.5
 metadata:
   openclaw:
     requires:

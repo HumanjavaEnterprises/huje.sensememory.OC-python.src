@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.5] - 2026-12-16
+
+### Fixed
+
+- Docstrings in `types.py` and `store.py` now match the code: `PersonaMemory` is a type only and is not stored by `MemoryStore` yet, the connection boost multiplies relevance rather than extending the halflife, key rules list backslashes and "..", `recent()` clamps `limit`, and the read and write methods list the `ConnectionError` and `ValueError` they raise.
+
+### Changed
+
+- Docs and package metadata describe the library for AI agents in general. Homepage and Documentation point to https://nse.dev.
+
 ## [0.3.4] - 2026-12-16
 
 ### Security
