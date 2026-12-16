@@ -22,5 +22,5 @@ reporting.
 
 | Version | Supported |
 |---|---|
-| 0.3.x | Yes |
+| 0.3.4 and newer | Yes |
 | Older | No, please update |

@@ -29,7 +29,7 @@ python3 -m twine upload dist/sense_memory-X.Y.Z*
 npx clawhub publish ./clawhub --slug sense-memory --name "sense-memory" --version X.Y.Z --tags latest --changelog "..."
 ```
 
-Version must be bumped in 4 places: `pyproject.toml`, `__init__.py`, `clawhub/metadata.json`, `clawhub/SKILL.md`
+Version must be bumped in 4 places: `pyproject.toml`, `__init__.py`, `clawhub/metadata.json`, `clawhub/SKILL.md` (`tests/test_doc_versions.py` checks the skill file)
 
 ## Conventions
 
@@ -50,13 +50,6 @@ Version must be bumped in 4 places: `pyproject.toml`, `__init__.py`, `clawhub/me
   - SecretStr wrapper for nsec/passphrase fields (prevent repr/traceback leaks)
   - Sanitized exceptions (SenseMemoryError): never leak nsec in stack traces
   - Input validation helpers (_validate_key, _validate_content) on all entry points
-  - __repr__ redaction on MemoryStore (redact nsec, passphrase)
   - Path traversal hardening on relay URLs
-  - Tests proving each security property (repr redaction, input rejection, error sanitization)
+  - Tests proving each security property (input rejection, error sanitization)
   - Target: match social-value's 57-test / 19-finding audit standard
-- [x] Security hardening (2026-03-19)
-  - Added `__repr__` redaction on MemoryStore: never exposes nsec, private_key_hex, or identity secrets
-  - Repr shows truncated pubkey (first 8 chars) + relay_url for safe identification
-  - Error messages verified clean of secret values
-  - Added `tests/test_security.py` with repr redaction and error sanitization tests
-  - Updated nostrkey dependency to `>=0.3.0`

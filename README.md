@@ -30,7 +30,7 @@ The agent's keypair is the thread that runs through everything. One identity, ma
 pip install sense-memory
 ```
 
-> **v0.2.1: part of the coordinated 2026-07 correctness release** (staged, pending PyPI publish). The whole Nostr library family was audited together and every package is now verified against a shared spine of known-answer test vectors (NIP-44 v2, NIP-49, NIP-19 TLV, BIP-340) so encode/decode bugs can't hide inside self-round-trip tests. This release fixes `recent()` ordering and journal starvation so "newest first" is guaranteed regardless of relay stream order. See [`CHANGELOG.md`](./CHANGELOG.md).
+> **Coordinated 2026-07 correctness release.** The whole Nostr library family was audited together and is verified against a shared spine of known-answer test vectors (NIP-44 v2, NIP-49, NIP-19 TLV, BIP-340) so encode/decode bugs can't hide inside self-round-trip tests. `recent()` returns newest first regardless of relay stream order. See [`CHANGELOG.md`](./CHANGELOG.md).
 
 ## Quick Start
 

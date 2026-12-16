@@ -333,7 +333,7 @@ Same destination, different vehicle. Ours is sovereign.
 - State computation: active → fading → forgotten → dissolved
 - IntrospectionReport dataclass
 - Serialization (to_dict/from_dict) for NIP-78 event storage
-- 31 tests passing
+- Tests in `tests/test_persona_types.py`
 
 ### Next (v2 store methods)
 1. persona_remember(): store on relay under an opaque d-tag
