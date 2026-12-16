@@ -41,7 +41,7 @@ from sense_memory import MemoryStore
 
 async def main():
     identity = Identity.from_nsec(os.environ["NOSTR_NSEC"])
-    store = MemoryStore(identity, "wss://relay.nostrkeep.com")
+    store = MemoryStore(identity, "wss://nos.lol")
 
     # Remember something
     await store.remember("user_timezone", "America/Vancouver")

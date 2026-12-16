@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.2] - 2026-12-16
+
+### Fixed
+
+- Replaced the retired NostrKeep relay default with `wss://nos.lol` (alternative: `wss://relay.damus.io`) in the README, examples, SKILL docs and ClawHub metadata. Memories use kind 30078 plus kind 5 deletions, which belong on a public relay for stored data. Added a test that fails if a shipped file names the retired relay.
+
 ## 0.3.1 — 2026-07-21
 
 ### Security

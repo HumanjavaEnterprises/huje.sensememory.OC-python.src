@@ -55,7 +55,7 @@ Tell them:
 
 Before proceeding, confirm:
 - NostrKey identity is already configured (this skill depends on it)
-- They have a relay URL (default: their NostrKeep relay, or any NIP-01 relay)
+- They have a relay URL (default: wss://nos.lol, or any public NIP-01 relay)
 - They understand memories are **encrypted to your keypair** — even the relay operator cannot read them
 - They are comfortable with data persisting on a relay (it can be overwritten but not easily deleted)
 
@@ -149,14 +149,13 @@ Ask the operator which relay to use:
 
 > "I need a relay to store my memories. Here are some options:
 >
-> - **wss://relay.nostrkeep.com** — run by Humanjava, optimized for agent data (recommended)
+> - **wss://nos.lol** — reliable public relay (default)
 > - **wss://relay.damus.io** — popular public relay, widely used
-> - **wss://nos.lol** — reliable public relay
 > - **wss://relay.snort.social** — another well-known public relay
 >
 > Any Nostr relay that supports NIP-78 and NIP-04 will work. If you run your own relay, I can use that too.
 >
-> Which relay should I use, or should I go with the default (relay.nostrkeep.com)?"
+> Which relay should I use, or should I go with the default (nos.lol)?"
 
 ### Step 3 — Initialize and test
 
@@ -168,7 +167,7 @@ from nostrkey import Identity
 from sense_memory import MemoryStore
 
 me = Identity.load("my-identity.nostrkey", passphrase=os.environ["NOSTRKEY_PASSPHRASE"])
-relay = os.environ.get("NOSTR_RELAY", "wss://relay.nostrkeep.com")
+relay = os.environ.get("NOSTR_RELAY", "wss://nos.lol")
 store = MemoryStore(me, relay)
 
 async def test():
@@ -209,7 +208,7 @@ from nostrkey import Identity
 from sense_memory import MemoryStore
 
 me = Identity.load("my-identity.nostrkey", passphrase=os.environ["NOSTRKEY_PASSPHRASE"])
-store = MemoryStore(me, os.environ.get("NOSTR_RELAY", "wss://relay.nostrkeep.com"))
+store = MemoryStore(me, os.environ.get("NOSTR_RELAY", "wss://nos.lol"))
 
 asyncio.run(store.remember("user_timezone", "America/Vancouver"))
 asyncio.run(store.remember("preferred_language", "Python"))
@@ -291,9 +290,8 @@ Any Nostr relay that supports NIP-78 (app-specific data) and NIP-04 (encrypted D
 
 | Relay | Notes |
 |-------|-------|
-| `wss://relay.nostrkeep.com` | Humanjava-operated, optimized for agent data |
+| `wss://nos.lol` | Reliable public relay (default) |
 | `wss://relay.damus.io` | Popular public relay, high availability |
-| `wss://nos.lol` | Reliable public relay |
 | `wss://relay.snort.social` | Well-known public relay |
 | Your own relay | Maximum sovereignty — you control the data |
 
@@ -348,7 +346,7 @@ Memory is one capability among several. Once an agent can remember, consider:
 |----------|----------|-------------|
 | `NOSTRKEY_PASSPHRASE` | Yes | Passphrase to decrypt the agent's identity file |
 | `NOSTR_NSEC` | Alt | Agent's nsec private key (alternative to file-based identity) |
-| `NOSTR_RELAY` | No | Relay URL (default: `wss://relay.nostrkeep.com`) |
+| `NOSTR_RELAY` | No | Relay URL (default: `wss://nos.lol`) |
 
 ---
 
